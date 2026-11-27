@@ -30,16 +30,38 @@ jobs:
       - name: install dependencies
         run: npm --prefix src ci
 
-      - name: deploy stack
+      - - name: deploy stack
         run: |
-          ### Add missing command below ###
-          # aws cli to deploy cloudformation. 
-          # Don't forget to use parameter for project name, lambda, db password, image bucket, and allowed origins
+          aws cloudformation deploy \
+            --template-file template.yaml \
+            --stack-name "${PROJECT_NAME}-stack" \
+            --parameter-overrides \
+              ProjectName="$PROJECT_NAME" \
+              DbUsername="$DB_USERNAME" \
+              DbPassword="$DB_PASSWORD" \
+              ImagesBucketName="$IMAGES_BUCKET_NAME" \
+              AllowedOrigins="$ALLOWED_ORIGINS" \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND
 
-      - name: read stack outputs
+      - n- name: read stack outputs
         run: |
-          ### ADD MISSING CONFIG BELOW ###
-          # next steps read ApiUrl, ImagesBucketName, DbClusterArn, DbSecretArn, ApiKeyId and DB_CLUSTER_ARN, DB_SECRET_ARN, DB_NAME
+          OUTPUTS=$(aws cloudformation describe-stacks --stack-name "${PROJECT_NAME}-stack" --query "Stacks[0].Outputs" --output json)
+          
+          # Extract outputs and set environment variables / GitHub Actions outputs
+          API_URL=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ApiUrl") | .OutputValue')
+          IMAGES_BUCKET_NAME=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ImagesBucketName") | .OutputValue')
+          DB_CLUSTER_ARN=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="DbClusterArn") | .OutputValue')
+          DB_SECRET_ARN=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="DbSecretArn") | .OutputValue')
+          API_KEY_ID=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="ApiKeyId") | .OutputValue')
+          DB_NAME=$(echo $OUTPUTS | jq -r '.[] | select(.OutputKey=="DbName") | .OutputValue')
+
+          # If running in GitHub Actions, export them to the environment file
+          echo "API_URL=$API_URL" >> $GITHUB_ENV
+          echo "IMAGES_BUCKET_NAME=$IMAGES_BUCKET_NAME" >> $GITHUB_ENV
+          echo "DB_CLUSTER_ARN=$DB_CLUSTER_ARN" >> $GITHUB_ENV
+          echo "DB_SECRET_ARN=$DB_SECRET_ARN" >> $GITHUB_ENV
+          echo "API_KEY_ID=$API_KEY_ID" >> $GITHUB_ENV
+          echo "DB_NAME=$DB_NAME" >> $GITHUB_ENV
 
       - name: migrate database
         run: node src/scripts/migrate.js
