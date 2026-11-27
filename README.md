@@ -98,3 +98,4 @@ export K='x-api-key: <key value>'
   ```sh
   curl -s -i -X DELETE "$API/files/<id>" -H "$K"
   ```
+hai
